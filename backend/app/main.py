@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.dispatch_feature import router as feature_router
 from app.intake import router as intake_router
+from app.routers.handoff import router as handoff_router
 from app.config import settings
 from app.routers import ROUTERS
+from app.services.handoff import HandoffError
 from app.store import store
 
 app = FastAPI(title="物流承运商招标调度服务", version="1.0.0")
@@ -23,6 +26,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(HandoffError)
+async def handoff_error_handler(_request, exc: HandoffError) -> JSONResponse:
+    """交接业务规则冲突统一返回 4xx，并保留机器可读 code。"""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"ok": False, "code": exc.code, "message": exc.message, "detail": exc.message},
+    )
+
 
 @app.get("/api/health")
 def health() -> dict[str, object]:
@@ -36,9 +49,10 @@ def overview() -> dict[str, object]:
     return store.overview()
 
 
-# 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
-# 否则固定路径会被动态路径抢先匹配。
+# 语义化交接接口含固定路径（/api/handoff/query 等），必须在通用动态资源路由
+# /api/{module}/{entry_id} 之前注册，避免 "query" 被当作 entry_id 拦截。
 app.include_router(feature_router)
 app.include_router(intake_router)
+app.include_router(handoff_router)
 for module in ROUTERS:
     app.include_router(module.router)

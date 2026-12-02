@@ -20,6 +20,9 @@ from app.services.contract_ship import ContractShipService
 from app.services.return_goods import ReturnGoodsService
 from app.services.performance import PerformanceService
 from app.services.urge import UrgeService
+from app.services.handoff import HandoffService
+
+_handoff_service = HandoffService()
 
 SERVICES: dict[str, BaseModuleService] = {
     "shipment": ShipmentService(),
@@ -40,6 +43,10 @@ SERVICES: dict[str, BaseModuleService] = {
     "return_goods": ReturnGoodsService(),
     "performance": PerformanceService(),
     "urge": UrgeService(),
+    # 中标交接 / 改派交接：handoff 为主模块，bid_handoff / reassign 为同一份领域数据的别名入口。
+    "handoff": _handoff_service,
+    "bid_handoff": _handoff_service,
+    "reassign": _handoff_service,
 }
 
 

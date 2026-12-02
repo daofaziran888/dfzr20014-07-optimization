@@ -39,9 +39,11 @@ class Store:
                 yield
                 _db, _cache = _txn_ctx.get()
                 for name in list(_cache.keys()):
+                    # UPSERT：新增领域模块（如 handoff）即使不在 SEED_ROWS 中也能持久化。
                     _db.execute(
-                        "UPDATE modules SET records=? WHERE name=?",
-                        (json.dumps(_cache[name], ensure_ascii=False), name),
+                        "INSERT INTO modules (name, records) VALUES (?, ?) "
+                        "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                        (name, json.dumps(_cache[name], ensure_ascii=False)),
                     )
             finally:
                 _txn_ctx.reset(token)
